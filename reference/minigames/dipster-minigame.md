@@ -149,8 +149,18 @@ number costs a token. The only exception is the first tile of a new level.
       nothing.
     - Above that, it picks the best chance per token, and among ties the
       tile touching the most undecided tiles.
-4. `Certain Dipsters:` lists tiles at `1.00`. Dig them whenever convenient;
-   the order does not change the cost.
+4. `Certain Dipsters:` lists tiles at `1.00`. Dig them first, before the
+   `Next dig:` tile. The solver's cost model says order does not matter, but
+   finds often trigger free reveals (numbers, rocks removed, even a free
+   Dipster), which the solver cannot predict and which make the next pick
+   better informed. Level 3 of the 2026-11-30 run got a free Dipster and
+   two numbers this way.
+5. Add `--tap X,Y,DX,DY` to print the screen point beside each suggested
+   tile, so no formula is worked out by hand: `--tap 795,272,79.4,39.6` for
+   the 5x5 board and `--tap 860,251,71.3,35.35` for the 6x5 board, both in
+   the 1456x831 frame (see Driving it in BlueStacks Air).
+6. Leave `--lookahead-limit` at 200. At 1,092 layouts the full plan took
+   20 seconds and chose the same tile as the quick rule.
 
 The plan lowers the average, not every game. At level 6's `6/7` (one
 Dipster among 10 tiles, 3 of them rocks) it expects 3.5 tokens to finish, but
@@ -161,6 +171,17 @@ Level 2 shows the payoff: 12 tokens for 7 Dipsters, with only 5 tokens spent
 on empty tiles.
 
 ## Current progress
+
+New event run started 2026-11-30 (autumn theme; TOP PRIZES: Dipsters
+Astral, Royal, Elemental), reset to level 1 with 145 tokens. Tokens per level
+this run: 1: 5, 2: 13, 3: 13, 4: 12, 5: 13 (+5 tokens back), 6: 15, 7: 15,
+8: 15, 9: 15, 10: 21. Level 11 (6x5, 8 Dipsters) was left at 4/8 or 5/8 with 0
+tokens; resume with the solver args `--rows 6 --columns 5 --dipsters 8
+--rock 2,2 --rock 3,2 --rock 4,1 --rock 5,3 1,1=D 1,3=D 3,1=1 3,3=3 4,3=3
+3,4=2 4,4=D 2,3=3 2,4=D` plus whatever r5 c2 showed. Prizes: Mi, Zworaffe,
+Sol, Legendary pack, Fa, 5 Clubbox Tickets, Fa, Fa, Ti, Epic pack.
+
+Previous run:
 
 As of 2026-11-09: level 14, `0/8` found, tokens 0, event timer `7h 2m`
 (the event ends around 2026-11-09 evening, so this board may never be
@@ -224,6 +245,10 @@ Screenshots in `training/screenshots/`:
   not checked.
 - A tap sent straight after a Dipster's reveal can be dropped too (a rock on
   level 7, no token lost). Check the token count before assuming a dig landed.
+  On 2026-11-30 this happened three times when two certain Dipsters were
+  tapped back to back; each dropped tap cost nothing. Dig one tile per call,
+  read the found count and tokens, then tap the next.
+- A tap on a tile the game already revealed for free costs no token.
 - Tutorial dialogs advance with the green arrow at about (1240, 765). A tap
   while the text is still typing out only finishes the line. After the last
   line the arrow is gone and the same spot is INFO, which opens "How it

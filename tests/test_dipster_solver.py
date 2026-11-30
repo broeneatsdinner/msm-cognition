@@ -315,6 +315,17 @@ class AdviceTests(unittest.TestCase):
         self.assertIsNone(advice.expected)
         self.assertEqual(advice.tile, (3, 3))
 
+    def test_certain_dipster_is_dug_before_a_planned_probe(self) -> None:
+        # r0 c2 is certain (the 1 at r0 c1 sees only it and the 0); the other
+        # Dipster is r0 c3 or r0 c4, which the plan could probe first.
+        board = Board(1, 5, 2, {(0, 0): "0", (0, 1): "1"})
+        solution = solve(board)
+        self.assertGreater(solution.layouts, 1)
+        for limit in (0, 200):
+            advice = advise(board, solution, lookahead_limit=limit)
+            self.assertEqual(advice.certain, [(0, 2)])
+            self.assertEqual(advice.tile, (0, 2))
+
     def test_finished_level_has_nothing_to_dig(self) -> None:
         board = Board(2, 2, 1, {(0, 0): "D"})
         self.assertIsNone(advise(board, solve(board)).tile)
@@ -343,6 +354,19 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Layouts: 2", output)
         self.assertIn("0.50    M    M 0.50", output)
+
+    def test_tap_adds_screen_points(self) -> None:
+        code, output = self.run_main(
+            "--size", "3", "--dipsters", "1", "--tap", "100,50,10,5", "0,0=1", "0,1=1", "1,0=1"
+        )
+        self.assertEqual(code, 0)
+        # Only r1 c1 touches all three numbers: x = 100 + 10*0, y = 50 + 5*3.
+        self.assertIn("Certain Dipsters: r1 c1 at (100, 65)", output)
+        self.assertIn("Next dig: r1 c1 at (100, 65)", output)
+
+    def test_tap_needs_four_numbers(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.run_main("--size", "3", "--dipsters", "1", "--tap", "1,2,3")
 
     def test_mounds_need_big(self) -> None:
         with self.assertRaises(SystemExit):

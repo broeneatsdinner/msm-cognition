@@ -63,6 +63,25 @@ def tile_name(tile: Tile) -> str:
     return f"r{tile[0]} c{tile[1]}"
 
 
+def parse_tap(text: str) -> tuple[float, float, float, float]:
+    """Read X,Y,DX,DY: the board's top corner and one column step on screen."""
+    parts = text.split(",")
+    try:
+        values = tuple(float(part) for part in parts)
+    except ValueError:
+        values = ()
+    if len(values) != 4:
+        raise ValueError(f"--tap takes X,Y,DX,DY, got {text!r}")
+    return values  # type: ignore[return-value]
+
+
+def tap_point(tap: tuple[float, float, float, float], tile: Tile) -> tuple[int, int]:
+    """Screen point at the center of a tile on the diamond board."""
+    x, y, dx, dy = tap
+    row, column = tile
+    return round(x + dx * (column - row)), round(y + dy * (row + column + 1))
+
+
 @dataclass
 class Board:
     rows: int
@@ -584,10 +603,15 @@ def advise(board: Board, solution: Solution, lookahead_limit: int = 200) -> Advi
 
     if solution.layouts <= lookahead_limit:
         expected, tile = plan(board, layouts(board))
-        if tile is None:
-            # One layout is left: dig its Dipsters, cheapest first.
+        if certain or tile is None:
+            # Certain Dipsters come first, cheapest first. The plan's cost does
+            # not depend on when they are dug, and in the game a find often
+            # reveals neighbors for free, which informs the next pick.
             tile = min(certain, key=board.cost)
         return Advice(certain, tile, solution.chance(tile), expected)
+    if certain:
+        tile = min(certain, key=board.cost)
+        return Advice(certain, tile, solution.chance(tile), None)
 
     def open_neighbors(tile: Tile) -> int:
         return sum(
@@ -647,6 +671,15 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--tap",
+        metavar="X,Y,DX,DY",
+        help=(
+            "Screen geometry of the diamond board: X,Y is its top corner and DX,DY "
+            "the offset of one column step. Adds a tap point to each suggested tile, "
+            "at x = X + DX*(column-row), y = Y + DY*(row+column+1)"
+        ),
+    )
+    parser.add_argument(
         "tiles",
         nargs="*",
         help=(
@@ -672,6 +705,17 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ValueError as error:
         parser.error(str(error))
+    try:
+        tap = parse_tap(args.tap) if args.tap else None
+    except ValueError as error:
+        parser.error(str(error))
+
+    def name(tile: Tile) -> str:
+        if tap is None:
+            return tile_name(tile)
+        x, y = tap_point(tap, tile)
+        return f"{tile_name(tile)} at ({x}, {y})"
+
     if not board.bigs and any(value in (MOUND, BIG) for value in board.known.values()):
         parser.error("M and B tiles need --big")
 
@@ -694,14 +738,14 @@ def main(argv: list[str] | None = None) -> int:
         print("Every Dipster is found.")
         return 0
     if advice.certain:
-        print("Certain Dipsters: " + ", ".join(tile_name(tile) for tile in advice.certain))
+        print("Certain Dipsters: " + ", ".join(name(tile) for tile in advice.certain))
     cost = board.cost(advice.tile)
     detail = f"chance {float(advice.chance):.2f}, costs {cost} token{'s' if cost > 1 else ''}"
     if advice.expected is not None:
         detail += f"; about {float(advice.expected):.2f} tokens expected to finish"
     else:
         detail += "; best chance per token"
-    print(f"Next dig: {tile_name(advice.tile)} ({detail})")
+    print(f"Next dig: {name(advice.tile)} ({detail})")
     return 0
 
 
